@@ -23,6 +23,10 @@ export enum TypographyVariant {
   LINK = 'LINK',
   /** Mensajes de error de validacion. */
   ERROR = 'ERROR',
+  /** Mensaje de una alerta a pantalla centrada. */
+  LEAD = 'LEAD',
+  /** Cifra destacada de una alerta (cuenta regresiva). */
+  COUNTDOWN = 'COUNTDOWN',
 }
 
 const VARIANT_STYLES: Record<TypographyVariant, string> = {
@@ -35,6 +39,10 @@ const VARIANT_STYLES: Record<TypographyVariant, string> = {
   [TypographyVariant.HELPER]: 'font-normal text-xs md:text-sm text-ink-500',
   [TypographyVariant.LINK]: 'font-medium text-sm md:text-base text-brand-700 hover:underline',
   [TypographyVariant.ERROR]: 'font-normal text-xs md:text-sm text-danger',
+  [TypographyVariant.LEAD]:
+    'font-normal text-base leading-6 md:text-[1.0625rem] md:leading-7 text-ink-700',
+  [TypographyVariant.COUNTDOWN]:
+    'font-bold tabular-nums text-4xl leading-none md:text-[2.5rem] text-brand-700',
 };
 
 const VARIANT_TAGS: Record<TypographyVariant, keyof JSX.IntrinsicElements> = {
@@ -47,6 +55,8 @@ const VARIANT_TAGS: Record<TypographyVariant, keyof JSX.IntrinsicElements> = {
   [TypographyVariant.HELPER]: 'p',
   [TypographyVariant.LINK]: 'p',
   [TypographyVariant.ERROR]: 'span',
+  [TypographyVariant.LEAD]: 'p',
+  [TypographyVariant.COUNTDOWN]: 'p',
 };
 
 interface TypographyProps {

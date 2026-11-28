@@ -5,6 +5,7 @@ import * as Yup from 'yup';
 import { useLoginMutation } from '@/shared/api/mutations/auth/login-mutation';
 import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { routesPrivate } from '@/shared/navigation/routes';
+import { resolveSafeRedirect } from '@/shared/navigation/safe-redirect';
 import { LoginPayload } from '@/types/auth/auth';
 import { TEXT } from '@/static/texts/i18n';
 
@@ -38,7 +39,12 @@ export function useLogin() {
 
     if (router.query.expired === 'true') {
       setWasSessionExpired(true);
-      void router.replace(router.pathname, undefined, { shallow: true });
+      // Se conserva `redirect`: el aviso se limpia de la URL, pero el login vuelve a la pantalla de origen.
+      const { redirect } = router.query;
+      const cleanQuery = typeof redirect === 'string' ? { redirect } : {};
+      void router.replace({ pathname: router.pathname, query: cleanQuery }, undefined, {
+        shallow: true,
+      });
     }
   }, [router]);
 
@@ -49,7 +55,9 @@ export function useLogin() {
     executeLogin(values, {
       onSuccess: (data) => {
         CookiesManager.setSession(data.access_token, data.user.name);
-        void router.push(routesPrivate.patients.index);
+        void router.push(
+          resolveSafeRedirect(router.query.redirect) ?? routesPrivate.patients.index,
+        );
       },
       onError: (error: Error) => {
         setErrorMessage(error.message || t(TEXT.AUTH.LOGIN.GENERIC_ERROR));

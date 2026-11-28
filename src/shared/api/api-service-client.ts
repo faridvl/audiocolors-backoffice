@@ -2,6 +2,7 @@ import { env } from '@/shared/api/config';
 import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { LoginResponse } from '@/types/auth/auth';
 import { routesPublic } from '@/shared/navigation/routes';
+import { notifySessionExpired } from '@/shared/auth/session-events';
 
 // En local, un origen que el API no tiene en ALLOWED_ORIGINS (CORS) falla igual
 // que una red caída: el navegador no deja distinguirlos.
@@ -57,7 +58,7 @@ const REFRESH_ENDPOINT = '/auth/refresh';
  * acceso viejo).
  * Se pide un token nuevo; devuelve false si no se pudo.
  */
-const refreshAccessToken = async (): Promise<boolean> => {
+const requestTokenRefresh = async (): Promise<boolean> => {
   const token = CookiesManager.getAccessToken();
   if (!token) return false;
   try {
@@ -80,6 +81,18 @@ const refreshAccessToken = async (): Promise<boolean> => {
   } catch {
     return false;
   }
+};
+
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Varias llamadas a la vez (401, renovación por actividad) comparten un solo refresh. */
+export const refreshAccessToken = (): Promise<boolean> => {
+  if (!refreshInFlight) {
+    refreshInFlight = requestTokenRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
 };
 
 export const handleSessionExpired = (): void => {
@@ -140,7 +153,8 @@ async function fetcher<T>(url: string, options: RequestInit = {}, isRetry = fals
       if (!isRetry && (await refreshAccessToken())) {
         return fetcher<T>(url, options, true);
       }
-      handleSessionExpired();
+      // Con la app abierta, el aviso de sesión expirada conserva lo que la persona escribió.
+      if (!notifySessionExpired()) handleSessionExpired();
       throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
     }
 

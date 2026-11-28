@@ -31,6 +31,7 @@ import { useLogout } from '@/hooks/use-logout';
 import { tailwind } from '@/utils/tailwind-utils';
 import { UserAvatar } from '@/components/common/user-avatar/user-avatar';
 import { ClinicBrand } from '@/components/common/brand/clinic-brand';
+import { SessionExpiryDialogs } from '@/components/common/session-expiry/session-expiry-dialogs';
 import { Typography, TypographyVariant } from '@/components/common/typography/typography';
 
 interface NavigationItem {
@@ -395,6 +396,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
           );
         })}
       </nav>
+
+      <SessionExpiryDialogs />
     </div>
   );
 };

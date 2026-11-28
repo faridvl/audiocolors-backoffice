@@ -1241,3 +1241,15 @@ independientes:
 - Ficha de 3 columnas: Tipo en la columna 1 y Equipo en las columnas 2 y 3 de la misma fila.
 - La vista previa en Archivos escala la hoja A4 segun el ancho del contenedor ((ancho - 32) / 794, tope 1) y se recalcula con ResizeObserver, sin escala minima.
 - Resumen impreso: Diagnostico y Observaciones de cada informe embebido pasan juntos (sin partirse) y la firma no queda sola en una hoja.
+
+## D82. Sesion expirada: renovacion, aviso y bloqueo
+- Vigencia: se lee el `exp` del JWT de la cookie (sin libreria, `atob` base64url); las dos cookies de sesion duran lo mismo que el token (`resolveCookieExpiry`), con respaldo de 7 dias si el `exp` ya paso o no se lee. No se maneja el desfase del reloj del cliente.
+- Renovacion silenciosa: a 5 min de vencer, si hubo actividad (pointerdown o keydown) en los ultimos 10 min (`SESSION_ACTIVITY_WINDOW_MS`, ajusta la regla literal "con actividad"), se renueva con una sola promesa compartida. Si la renovacion falla se reintenta cada 30 s.
+- Aviso a 2 min con cuenta regresiva (m:ss): queda fijo una vez abierto y solo se cierra con "Seguir conectado" o si otra pestana renovo el token (queda mas de 5 min). Pestana oculta o PC suspendida: se recalcula contra el `exp` al volver (visibilitychange, focus) y con un tope de 30 s entre revisiones.
+- Bloqueo "Tu sesion expiro": modal sin Escape, sin cerrar por fondo y sin X; un unico boton "Iniciar sesion" que limpia cookies y cache de TanStack Query y va a `/login?expired=true&redirect=<ruta actual>`. Sin token legible el observador no hace nada (evita destello al cerrar sesion).
+- El 401 del fetcher dispara `SESSION_EXPIRED_EVENT` si hay un observador montado; sin observador (login, paginas publicas) conserva la redireccion de antes. Con observador no se borran las cookies en el 401.
+- Login: `resolveSafeRedirect` solo acepta rutas internas (rechaza `//`, `://`, barra invertida, caracteres de control y `/login`); sin `redirect` valido va a Pacientes.
+- Montaje en `AppLayout` (SettingsLayout lo envuelve): cubre todas las paginas privadas. Componente propio `SessionAlert` en vez de `ConfirmDialog`, porque este se puede cerrar y el bloqueo no.
+- Diseno final (confirmado por el usuario): tarjeta grande ~760x440, radio 28 px, fondo negro al 70 %; circulo de 96 px con icono de 48 px, titulo ~26 px (variante HEADER como h2), mensaje ~17 px con ancho maximo ~440 px, botones de 52 px con texto de 16 px y 440 px de ancho centrados, cuenta regresiva ~40 px. En el aviso los botones van apilados: "Seguir conectado" (principal) arriba y "Cerrar sesion" (secundario) abajo. Movil: casi pantalla completa con 16 px de margen, sin alto minimo forzado.
+- Typography gana LEAD (mensaje) y COUNTDOWN (cifra); no se agrego una variante DISPLAY.
+- Umbrales en un solo archivo (`src/shared/auth/session-timing.ts`). Pruebas con `node --test` compilado con tsc, un script `test:*` por archivo (`session-timing`, `token-expiry`, `safe-redirect`).

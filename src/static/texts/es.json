@@ -815,6 +815,19 @@
     "dragHint": "Arrastra el asa de una pregunta para cambiar su orden."
   },
   "auth": {
+    "session": {
+      "warning": {
+        "title": "Tu sesión se va a cerrar",
+        "message": "Por inactividad, se cierra en {{time}}. Lo que no hayas guardado se pierde.",
+        "keep": "Seguir conectado",
+        "logout": "Cerrar sesión"
+      },
+      "expired": {
+        "title": "Tu sesión expiró",
+        "message": "Tu sesión se cerró por inactividad. Inicia sesión de nuevo y vuelves a esta misma pantalla.",
+        "login": "Iniciar sesión"
+      }
+    },
     "login": {
       "pageTitle": "Iniciar sesión · AudioColors Gestión Clínica",
       "tagline": "Gestión Clínica",

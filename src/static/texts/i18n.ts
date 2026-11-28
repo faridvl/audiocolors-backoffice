@@ -503,6 +503,19 @@ export const TEXT = {
     },
   },
   AUTH: {
+    SESSION: {
+      WARNING: {
+        TITLE: 'auth.session.warning.title',
+        MESSAGE: 'auth.session.warning.message',
+        KEEP: 'auth.session.warning.keep',
+        LOGOUT: 'auth.session.warning.logout',
+      },
+      EXPIRED: {
+        TITLE: 'auth.session.expired.title',
+        MESSAGE: 'auth.session.expired.message',
+        LOGIN: 'auth.session.expired.login',
+      },
+    },
     LOGIN: {
       PAGE_TITLE: 'auth.login.pageTitle',
       TAGLINE: 'auth.login.tagline',
