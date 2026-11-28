@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'react-i18next';
 import * as Yup from 'yup';
 import { useLoginMutation } from '@/shared/api/mutations/auth/login-mutation';
 import { CookiesManager } from '@/shared/utils/cookies-manager';
+import { getServerNow } from '@/shared/auth/session-clock';
+import { resetSessionClosing } from '@/shared/auth/session-events';
+import { isTokenValid } from '@/shared/auth/token-expiry';
 import { routesPrivate } from '@/shared/navigation/routes';
 import { resolveSafeRedirect } from '@/shared/navigation/safe-redirect';
 import { LoginPayload } from '@/types/auth/auth';
@@ -29,18 +32,30 @@ export function useLogin() {
     [t],
   );
 
-  // Entrar al login siempre limpia la sesión previa.
+  const isInitializedRef = useRef(false);
+
+  // Una sola vez al montar: el aviso de sesión expirada no se pierde al limpiar la URL.
   useEffect(() => {
+    if (!router.isReady || isInitializedRef.current) return;
+    isInitializedRef.current = true;
+    resetSessionClosing();
+
+    const { expired, redirect } = router.query;
+    const isExpiredVisit = expired === 'true';
+    const target = resolveSafeRedirect(redirect) ?? routesPrivate.patients.index;
+
+    // Otra pestaña ya volvió a entrar: borrar su cookie la dejaría sin sesión. Se sigue de largo.
+    if (isExpiredVisit && isTokenValid(CookiesManager.getAccessToken(), getServerNow())) {
+      void router.replace(target);
+      return;
+    }
+
+    // Entrar al login limpia la sesión previa; aquí ya no hay una vigente que proteger.
     CookiesManager.clearAll();
-  }, []);
 
-  useEffect(() => {
-    if (!router.isReady) return;
-
-    if (router.query.expired === 'true') {
+    if (isExpiredVisit) {
       setWasSessionExpired(true);
       // Se conserva `redirect`: el aviso se limpia de la URL, pero el login vuelve a la pantalla de origen.
-      const { redirect } = router.query;
       const cleanQuery = typeof redirect === 'string' ? { redirect } : {};
       void router.replace({ pathname: router.pathname, query: cleanQuery }, undefined, {
         shallow: true,

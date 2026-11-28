@@ -14,6 +14,7 @@ export const SessionExpiryDialogs: React.FC = () => {
   if (session.phase === SessionPhase.EXPIRED) {
     return (
       <SessionAlert
+        key={session.phase}
         tone={SessionAlertTone.DANGER}
         icon={Lock}
         title={t(TEXT.AUTH.SESSION.EXPIRED.TITLE)}
@@ -28,11 +29,16 @@ export const SessionExpiryDialogs: React.FC = () => {
     const countdown = formatCountdown(session.remainingMs);
     return (
       <SessionAlert
+        key={session.phase}
         tone={SessionAlertTone.BRAND}
         icon={Clock}
         title={t(TEXT.AUTH.SESSION.WARNING.TITLE)}
-        message={t(TEXT.AUTH.SESSION.WARNING.MESSAGE, { time: countdown })}
+        message={t(TEXT.AUTH.SESSION.WARNING.MESSAGE)}
         highlight={countdown}
+        highlightLabel={t(TEXT.AUTH.SESSION.WARNING.TIME_LABEL)}
+        errorMessage={
+          session.hasKeepAliveError ? t(TEXT.AUTH.SESSION.WARNING.NETWORK_ERROR) : undefined
+        }
         primaryLabel={t(TEXT.AUTH.SESSION.WARNING.KEEP)}
         onPrimary={() => void session.handleKeepAlive()}
         isPrimaryLoading={session.isKeepingAlive}

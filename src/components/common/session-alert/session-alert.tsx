@@ -16,6 +16,8 @@ const TONE_CIRCLE_STYLES: Record<SessionAlertTone, string> = {
 };
 
 const ALERT_BUTTON_CLASSES = 'min-h-[3.25rem] w-full text-base';
+// Título propio de la alerta: más grande que el HEADER global, que se comparte con otras pantallas.
+const ALERT_TITLE_CLASSES = 'mt-5 md:text-[1.625rem] md:leading-8';
 
 interface SessionAlertProps {
   tone: SessionAlertTone;
@@ -24,6 +26,10 @@ interface SessionAlertProps {
   message: string;
   /** Cifra destacada bajo el mensaje (la cuenta regresiva). */
   highlight?: string;
+  /** Etiqueta pequeña sobre la cifra destacada. */
+  highlightLabel?: string;
+  /** Error del último intento (p. ej. sin conexión); se anuncia a lectores de pantalla. */
+  errorMessage?: string;
   primaryLabel: string;
   onPrimary: () => void;
   isPrimaryLoading?: boolean;
@@ -41,6 +47,8 @@ export const SessionAlert: React.FC<SessionAlertProps> = ({
   title,
   message,
   highlight,
+  highlightLabel,
+  errorMessage,
   primaryLabel,
   onPrimary,
   isPrimaryLoading = false,
@@ -55,11 +63,11 @@ export const SessionAlert: React.FC<SessionAlertProps> = ({
       role="alertdialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-4 sm:items-center"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-4 backdrop-blur-md sm:items-center"
     >
       <div
         ref={cardRef}
-        className="flex w-full max-w-3xl flex-col items-center justify-center rounded-[1.75rem] bg-white p-8 text-center shadow-xl sm:min-h-[27.5rem] sm:px-14 sm:py-[4.5rem]"
+        className="flex w-full max-w-3xl flex-col items-center justify-center max-h-full overflow-y-auto rounded-[1.75rem] bg-white p-6 text-center shadow-xl sm:px-14 sm:py-10"
       >
         <span
           className={tailwind(
@@ -69,18 +77,32 @@ export const SessionAlert: React.FC<SessionAlertProps> = ({
         >
           <Icon className="h-10 w-10 sm:h-12 sm:w-12" aria-hidden />
         </span>
-        <Typography variant={TypographyVariant.HEADER} as="h2" className="mt-6">
+        <Typography variant={TypographyVariant.HEADER} as="h2" className={ALERT_TITLE_CLASSES}>
           {title}
         </Typography>
         <Typography variant={TypographyVariant.LEAD} className="mt-3 max-w-[27.5rem]">
           {message}
         </Typography>
         {highlight && (
-          <Typography variant={TypographyVariant.COUNTDOWN} className="mt-4" as="p">
-            {highlight}
-          </Typography>
+          <div className="mt-4 flex flex-col items-center gap-1">
+            {highlightLabel && (
+              <Typography variant={TypographyVariant.BODY} as="p" className="text-sm text-ink-500">
+                {highlightLabel}
+              </Typography>
+            )}
+            <Typography variant={TypographyVariant.COUNTDOWN} as="p">
+              {highlight}
+            </Typography>
+          </div>
         )}
-        <div className="mt-8 flex w-full max-w-[27.5rem] flex-col gap-3">
+        {errorMessage && (
+          <div role="alert" className="mt-3">
+            <Typography variant={TypographyVariant.ERROR} as="p">
+              {errorMessage}
+            </Typography>
+          </div>
+        )}
+        <div className="mt-6 flex w-full max-w-[27.5rem] flex-col gap-3">
           <Button
             variant={ButtonVariant.PRIMARY}
             onClick={onPrimary}

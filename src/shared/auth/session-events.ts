@@ -16,3 +16,19 @@ export const notifySessionExpired = (): boolean => {
   window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   return true;
 };
+
+let isClosing = false;
+
+/**
+ * La sesión se está cerrando a propósito (cerrar sesión, "Iniciar sesión" tras expirar): ni la
+ * guarda de cambios sin guardar ni el vigilante deben interponerse.
+ */
+export const markSessionClosing = (): void => {
+  isClosing = true;
+};
+
+export const resetSessionClosing = (): void => {
+  isClosing = false;
+};
+
+export const isSessionClosing = (): boolean => isClosing;

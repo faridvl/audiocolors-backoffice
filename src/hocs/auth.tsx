@@ -1,6 +1,8 @@
 import { GetServerSideProps, GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { routesPublic } from '@/shared/navigation/routes';
+import { resolveSafeRedirect } from '@/shared/navigation/safe-redirect';
+import { isTokenExpired } from '@/shared/auth/token-expiry';
 
 export interface AuthorizedPageProps {
   userName: string | null;
@@ -12,9 +14,9 @@ type SSRCallback = (
 ) => Promise<GetServerSidePropsResult<Record<string, unknown>>>;
 
 /**
- * Guard de página privada. Solo comprueba que exista la cookie de sesión:
- * la validacion real de firma y expiracion la hace el API, y un 401 con
- * token presente cierra la sesión desde ApiServiceClient.
+ * Guard de página privada. Comprueba que exista la cookie y que su `exp` no haya pasado: la cookie
+ * dura 7 días y no vence con el token, así que sin esto se renderizaría una pantalla que el API
+ * rechazaría. La firma la valida el API.
  */
 export function authorizeServerSidePage(callback?: SSRCallback): GetServerSideProps {
   return async (context: GetServerSidePropsContext) => {
@@ -24,6 +26,17 @@ export function authorizeServerSidePage(callback?: SSRCallback): GetServerSidePr
       return {
         redirect: {
           destination: routesPublic.login,
+          permanent: false,
+        },
+      };
+    }
+
+    if (isTokenExpired(token, Date.now())) {
+      const redirect = resolveSafeRedirect(context.resolvedUrl);
+      const redirectParam = redirect ? `&redirect=${encodeURIComponent(redirect)}` : '';
+      return {
+        redirect: {
+          destination: `${routesPublic.login}?expired=true${redirectParam}`,
           permanent: false,
         },
       };

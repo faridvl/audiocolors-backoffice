@@ -507,6 +507,8 @@ export const TEXT = {
       WARNING: {
         TITLE: 'auth.session.warning.title',
         MESSAGE: 'auth.session.warning.message',
+        TIME_LABEL: 'auth.session.warning.timeLabel',
+        NETWORK_ERROR: 'auth.session.warning.networkError',
         KEEP: 'auth.session.warning.keep',
         LOGOUT: 'auth.session.warning.logout',
       },

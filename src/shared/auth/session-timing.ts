@@ -24,6 +24,8 @@ interface DecideSessionActionInput {
   now: number;
   lastActivityAt: number;
   isWarningShown: boolean;
+  /** Cuánto adelanta el reloj del servidor al local; `exp` está en hora del servidor. */
+  clockOffsetMs?: number;
 }
 
 /**
@@ -35,8 +37,9 @@ export const decideSessionAction = ({
   now,
   lastActivityAt,
   isWarningShown,
+  clockOffsetMs = 0,
 }: DecideSessionActionInput): SessionAction => {
-  const remaining = expiresAt - now;
+  const remaining = expiresAt - (now + clockOffsetMs);
   if (remaining <= 0) return SessionAction.EXPIRE;
   if (remaining > SESSION_RENEW_BEFORE_EXPIRY_MS) return SessionAction.WAIT;
 
@@ -49,8 +52,12 @@ export const decideSessionAction = ({
 };
 
 /** Cuánto esperar para la próxima revisión: el siguiente umbral, sin pasar del intervalo. */
-export const resolveNextCheckDelay = (expiresAt: number, now: number): number => {
-  const remaining = expiresAt - now;
+export const resolveNextCheckDelay = (
+  expiresAt: number,
+  now: number,
+  clockOffsetMs = 0,
+): number => {
+  const remaining = expiresAt - (now + clockOffsetMs);
   const thresholds = [
     remaining - SESSION_RENEW_BEFORE_EXPIRY_MS,
     remaining - SESSION_WARNING_BEFORE_EXPIRY_MS,

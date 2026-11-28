@@ -2,7 +2,8 @@ import { env } from '@/shared/api/config';
 import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { LoginResponse } from '@/types/auth/auth';
 import { routesPublic } from '@/shared/navigation/routes';
-import { notifySessionExpired } from '@/shared/auth/session-events';
+import { UnauthorizedAction, resolveUnauthorizedAction } from '@/shared/auth/session-recovery';
+import { markSessionClosing, notifySessionExpired } from '@/shared/auth/session-events';
 
 // En local, un origen que el API no tiene en ALLOWED_ORIGINS (CORS) falla igual
 // que una red caída: el navegador no deja distinguirlos.
@@ -10,10 +11,12 @@ const NETWORK_ERROR_MESSAGE =
   process.env.NODE_ENV === 'development'
     ? 'No se pudo conectar con el API. En local, la app tiene que correr en http://localhost:3000: el API rechaza otros puertos.'
     : 'No hay conexión. Revisa tu internet e inténtalo de nuevo.';
+const SESSION_EXPIRED_MESSAGE = 'Tu sesión expiró. Inicia sesión de nuevo.';
 const GENERIC_ERROR_MESSAGE = 'Ocurrió un error inesperado. Intenta de nuevo.';
 
 export enum HttpStatus {
   BAD_REQUEST = 400,
+  UNAUTHORIZED = 401,
   FORBIDDEN = 403,
   NOT_FOUND = 404,
   CONFLICT = 409,
@@ -31,6 +34,22 @@ export class ApiError extends Error {
   ) {
     super(message);
     this.name = 'ApiError';
+  }
+}
+
+/** La API no se pudo alcanzar (red caída o CORS): no es una sesión vencida. */
+export class NetworkError extends Error {
+  constructor() {
+    super(NETWORK_ERROR_MESSAGE);
+    this.name = 'NetworkError';
+  }
+}
+
+/** El token ya no sirve y no se pudo renovar; el aviso de sesión expirada ya se atendió. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super(SESSION_EXPIRED_MESSAGE);
+    this.name = 'SessionExpiredError';
   }
 }
 
@@ -53,14 +72,23 @@ const resolveFieldErrors = (body: ApiErrorBody | null): ApiFieldError[] =>
 export const ACCESS_REFRESHED_EVENT = 'access-refreshed';
 const REFRESH_ENDPOINT = '/auth/refresh';
 
+const LOGIN_ENDPOINT = '/auth/login';
+
+export enum RefreshResult {
+  RENEWED = 'RENEWED',
+  /** Sin token o el API rechazó el refresh (401/403): la sesión terminó. */
+  REJECTED = 'REJECTED',
+  /** Red caída o API caído: no se sabe si la sesión sigue viva, se reintenta. */
+  UNREACHABLE = 'UNREACHABLE',
+}
+
 /**
  * Un 401 o un 403 puede ser un acceso cambiado después de iniciar sesión (el token lleva el
- * acceso viejo).
- * Se pide un token nuevo; devuelve false si no se pudo.
+ * acceso viejo). Se pide un token nuevo y se distingue "la sesión terminó" de "no hay red".
  */
-const requestTokenRefresh = async (): Promise<boolean> => {
+const requestTokenRefresh = async (): Promise<RefreshResult> => {
   const token = CookiesManager.getAccessToken();
-  if (!token) return false;
+  if (!token) return RefreshResult.REJECTED;
   try {
     const response = await fetch(`${env.API.IDENTITY_URL}${REFRESH_ENDPOINT}`, {
       method: 'POST',
@@ -69,24 +97,27 @@ const requestTokenRefresh = async (): Promise<boolean> => {
         'Content-Type': 'application/json',
       },
     });
-    if (!response.ok) return false;
+    if (response.status === HttpStatus.UNAUTHORIZED || response.status === HttpStatus.FORBIDDEN) {
+      return RefreshResult.REJECTED;
+    }
+    if (!response.ok) return RefreshResult.UNREACHABLE;
     const refreshed = await parseJsonBody<LoginResponse>(response);
-    if (!refreshed?.access_token) return false;
+    if (!refreshed?.access_token) return RefreshResult.UNREACHABLE;
     CookiesManager.setSession(
       refreshed.access_token,
       refreshed.user?.name ?? CookiesManager.getUserName() ?? '',
     );
     window.dispatchEvent(new Event(ACCESS_REFRESHED_EVENT));
-    return true;
+    return RefreshResult.RENEWED;
   } catch {
-    return false;
+    return RefreshResult.UNREACHABLE;
   }
 };
 
-let refreshInFlight: Promise<boolean> | null = null;
+let refreshInFlight: Promise<RefreshResult> | null = null;
 
 /** Varias llamadas a la vez (401, renovación por actividad) comparten un solo refresh. */
-export const refreshAccessToken = (): Promise<boolean> => {
+export const refreshAccessToken = (): Promise<RefreshResult> => {
   if (!refreshInFlight) {
     refreshInFlight = requestTokenRefresh().finally(() => {
       refreshInFlight = null;
@@ -96,6 +127,7 @@ export const refreshAccessToken = (): Promise<boolean> => {
 };
 
 export const handleSessionExpired = (): void => {
+  markSessionClosing();
   CookiesManager.clearAll();
   if (typeof window !== 'undefined') {
     window.location.href = `${routesPublic.login}?expired=true`;
@@ -127,44 +159,69 @@ const parseJsonBody = async <T>(response: Response): Promise<T | null> => {
   }
 };
 
-async function fetcher<T>(url: string, options: RequestInit = {}, isRetry = false): Promise<T> {
+/**
+ * `fetch` con la sesión: pone el token, comparte el refresh, reintenta una vez y avisa al modal de
+ * sesión expirada. Lo usan el fetcher JSON y las subidas multipart (que fijan su propio Content-Type).
+ */
+export async function fetchWithSession(
+  url: string,
+  options: RequestInit = {},
+  isRetry = false,
+): Promise<Response> {
   const token = CookiesManager.getAccessToken();
+  const headers = new Headers(options.headers);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
 
+  let response: Response;
+  try {
+    response = await fetch(url, { ...options, headers });
+  } catch {
+    throw new NetworkError();
+  }
+
+  if (response.status === HttpStatus.UNAUTHORIZED) {
+    const action = resolveUnauthorizedAction({
+      hasToken: Boolean(token),
+      isRetry,
+      isLoginAttempt: url.endsWith(LOGIN_ENDPOINT),
+    });
+    if (action === UnauthorizedAction.REFRESH_AND_RETRY) {
+      // Un token viejo (sin `attendsPatients` o con un rol legado) se arregla con un refresh.
+      const result = await refreshAccessToken();
+      if (result === RefreshResult.RENEWED) return fetchWithSession(url, options, true);
+      if (result === RefreshResult.UNREACHABLE) throw new NetworkError();
+    }
+    if (action !== UnauthorizedAction.PASS_THROUGH) {
+      // Con la app abierta, el aviso de sesión expirada conserva lo que la persona escribió.
+      if (!notifySessionExpired()) handleSessionExpired();
+      throw new SessionExpiredError();
+    }
+  }
+
+  const isAccessDenied = response.status === HttpStatus.FORBIDDEN;
+  if (
+    isAccessDenied &&
+    token &&
+    !isRetry &&
+    (await refreshAccessToken()) === RefreshResult.RENEWED
+  ) {
+    return fetchWithSession(url, options, true);
+  }
+
+  return response;
+}
+
+async function fetcher<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers({
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
   });
 
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetchWithSession(url, { ...options, headers });
 
-  let response: Response;
-
-  try {
-    response = await fetch(url, { ...options, headers });
-  } catch {
-    throw new Error(NETWORK_ERROR_MESSAGE);
-  }
-
-  if (response.status === 401) {
-    // Sin token es un login fallido: se propaga el mensaje del API.
-    // Con token, un 401 puede ser un token viejo (sin `attendsPatients` o con un rol legado): se
-    // intenta un refresh una sola vez y, si falla, la sesion se cierra de verdad.
-    if (token) {
-      if (!isRetry && (await refreshAccessToken())) {
-        return fetcher<T>(url, options, true);
-      }
-      // Con la app abierta, el aviso de sesión expirada conserva lo que la persona escribió.
-      if (!notifySessionExpired()) handleSessionExpired();
-      throw new Error('Tu sesión expiró. Inicia sesión de nuevo.');
-    }
-
+  if (response.status === HttpStatus.UNAUTHORIZED) {
     const errorBody = await parseJsonBody<ApiErrorBody>(response);
     throw new Error(resolveErrorMessage(errorBody, 'Credenciales inválidas'));
-  }
-
-  const isAccessDenied = response.status === HttpStatus.FORBIDDEN;
-  if (isAccessDenied && token && !isRetry && (await refreshAccessToken())) {
-    return fetcher<T>(url, options, true);
   }
 
   if (response.status === 204) return null as T;

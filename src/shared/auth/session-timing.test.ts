@@ -52,6 +52,55 @@ describe('decideSessionAction', () => {
   });
 });
 
+describe('decideSessionAction con desfase de reloj', () => {
+  const SKEW = 70 * MINUTE;
+  const TOKEN_LIFETIME = 60 * MINUTE;
+  // Token recién emitido: el servidor lo emite en su hora y vence 60 minutos después.
+  const decideWithSkew = (clockOffsetMs: number) =>
+    decideSessionAction({
+      expiresAt: NOW + clockOffsetMs + TOKEN_LIFETIME,
+      now: NOW,
+      lastActivityAt: NOW,
+      isWarningShown: false,
+      clockOffsetMs,
+    });
+
+  it('un reloj local adelantado 70 minutos no expira la sesión en el acto', () => {
+    assert.equal(decideWithSkew(-SKEW), SessionAction.WAIT);
+  });
+
+  it('un reloj local atrasado 70 minutos no deja la sesión sin avisar', () => {
+    const expiresAt = NOW + SKEW + 4 * MINUTE;
+    const action = decideSessionAction({
+      expiresAt,
+      now: NOW,
+      lastActivityAt: NOW,
+      isWarningShown: false,
+      clockOffsetMs: SKEW,
+    });
+    assert.equal(action, SessionAction.RENEW);
+    assert.equal(
+      decideSessionAction({
+        expiresAt: NOW + SKEW + MINUTE,
+        now: NOW,
+        lastActivityAt: NOW - SESSION_ACTIVITY_WINDOW_MS - 1,
+        isWarningShown: false,
+        clockOffsetMs: SKEW,
+      }),
+      SessionAction.WARN,
+    );
+  });
+
+  it('sin desfase se comporta como antes', () => {
+    assert.equal(decideWithSkew(0), SessionAction.WAIT);
+  });
+
+  it('el próximo chequeo también usa la hora del servidor', () => {
+    const expiresAt = NOW - SKEW + SESSION_RENEW_BEFORE_EXPIRY_MS + 10_000;
+    assert.equal(resolveNextCheckDelay(expiresAt, NOW, -SKEW), 10_000);
+  });
+});
+
 describe('resolveNextCheckDelay', () => {
   it('revisa en el siguiente umbral si está cerca', () => {
     const expiresAt = NOW + SESSION_RENEW_BEFORE_EXPIRY_MS + 10_000;

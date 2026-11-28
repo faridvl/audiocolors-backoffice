@@ -52,6 +52,8 @@ interface FormFieldProps {
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   /** Ayuda al navegador y al gestor de contraseñas (p. ej. `current-password`, `new-password`). */
   autoComplete?: string;
+  /** Enfoca el campo al montar la pantalla (p. ej. el correo del login). */
+  autoFocus?: boolean;
   /** Botón de ícono dentro del campo, a la derecha (posicionado `absolute`, ancho `w-11`). */
   endAdornment?: React.ReactNode;
   /** Texto gris dentro del campo, a la izquierda; no es parte del valor (p. ej. "+506"). */
@@ -82,6 +84,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   onChange,
   inputMode,
   autoComplete,
+  autoFocus,
   endAdornment,
   startAdornment,
   startControl,
@@ -127,6 +130,7 @@ export const FormField: React.FC<FormFieldProps> = ({
           maxLength={maxLength}
           inputMode={inputMode}
           autoComplete={autoComplete}
+          autoFocus={autoFocus}
           {...(displayValue !== undefined ? { value: displayValue } : {})}
           aria-invalid={errorText ? true : undefined}
           aria-describedby={describedBy}
