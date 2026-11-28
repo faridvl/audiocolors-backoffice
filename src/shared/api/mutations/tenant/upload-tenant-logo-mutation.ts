@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { useApiMutation } from '@/shared/api/mutations/use-api-mutation';
-import { handleSessionExpired } from '@/shared/api/api-service-client';
+import {
+  fetchWithSession,
+  NetworkError,
+  SessionExpiredError,
+} from '@/shared/api/api-service-client';
 import { env } from '@/shared/api/config';
-import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { TEXT } from '@/static/texts/i18n';
 import { Tenant } from '@/types/tenant/tenant';
-
-const HTTP_UNAUTHORIZED = 401;
 
 interface UploadTenantLogoMessages {
   uploadError: string;
@@ -15,30 +16,24 @@ interface UploadTenantLogoMessages {
 }
 
 /**
- * No usa ApiServiceClient: con FormData el navegador debe fijar el
- * Content-Type con su propio boundary multipart. Por eso repite aquí el manejo
- * de sesión vencida y de red caída del cliente.
+ * Va por `fetchWithSession` y no por ApiServiceClient: con FormData el navegador debe fijar el
+ * Content-Type con su propio boundary multipart, pero la sesión se maneja igual que en el resto.
  */
 async function uploadTenantLogo(file: File, messages: UploadTenantLogoMessages): Promise<Tenant> {
-  const token = CookiesManager.getAccessToken();
   const formData = new FormData();
   formData.append('file', file, file.name);
 
   let response: Response;
 
   try {
-    response = await fetch(`${env.API.IDENTITY_URL}/tenants/current/logo`, {
+    response = await fetchWithSession(`${env.API.IDENTITY_URL}/tenants/current/logo`, {
       method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
-  } catch {
-    throw new Error(messages.networkError);
-  }
-
-  if (response.status === HTTP_UNAUTHORIZED && token) {
-    handleSessionExpired();
-    throw new Error(messages.sessionExpired);
+  } catch (error) {
+    if (error instanceof SessionExpiredError) throw new Error(messages.sessionExpired);
+    if (error instanceof NetworkError) throw new Error(messages.networkError);
+    throw error;
   }
 
   if (!response.ok) {

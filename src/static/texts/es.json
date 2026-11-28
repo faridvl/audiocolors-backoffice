@@ -815,12 +815,27 @@
     "dragHint": "Arrastra el asa de una pregunta para cambiar su orden."
   },
   "auth": {
+    "session": {
+      "warning": {
+        "title": "Tu sesión se va a cerrar",
+        "message": "Por inactividad, tu sesión se cierra pronto. Lo que no hayas guardado se pierde.",
+        "timeLabel": "Tiempo restante",
+        "networkError": "No hay conexión. Revisa tu internet e inténtalo de nuevo.",
+        "keep": "Seguir conectado",
+        "logout": "Cerrar sesión"
+      },
+      "expired": {
+        "title": "Tu sesión expiró",
+        "message": "Inicia sesión de nuevo para volver a esta pantalla.",
+        "login": "Iniciar sesión"
+      }
+    },
     "login": {
       "pageTitle": "Iniciar sesión · AudioColors Gestión Clínica",
       "tagline": "Gestión Clínica",
       "title": "Iniciar sesión",
       "subtitle": "Ingresa con la cuenta que te asignó la clínica.",
-      "sessionExpired": "Tu sesión expiró por seguridad. Vuelve a ingresar.",
+      "sessionExpired": "Tu sesión expiró. Inicia sesión de nuevo.",
       "genericError": "No se pudo iniciar sesión.",
       "form": {
         "emailLabel": "Correo electrónico",

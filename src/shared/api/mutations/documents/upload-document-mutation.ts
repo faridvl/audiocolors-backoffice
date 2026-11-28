@@ -1,7 +1,6 @@
 import { useApiMutation } from '@/shared/api/mutations/use-api-mutation';
-import { ApiServiceClient } from '@/shared/api/api-service-client';
+import { ApiServiceClient, fetchWithSession } from '@/shared/api/api-service-client';
 import { env } from '@/shared/api/config';
-import { CookiesManager } from '@/shared/utils/cookies-manager';
 import { DocumentCategory, PatientDocument } from '@/types/documents/document.types';
 
 export interface UploadDocumentPayload {
@@ -16,22 +15,17 @@ export interface UploadDocumentPayload {
 }
 
 /**
- * No usa ApiServiceClient: con FormData el navegador debe fijar el
- * Content-Type con su propio boundary multipart.
+ * Va por `fetchWithSession` y no por ApiServiceClient: con FormData el navegador debe fijar el
+ * Content-Type con su propio boundary multipart, pero la sesión se maneja igual que en el resto.
  */
 async function uploadDocument(payload: UploadDocumentPayload): Promise<PatientDocument> {
-  const token = CookiesManager.getAccessToken();
   const formData = new FormData();
   formData.append('file', payload.file, payload.fileName ?? payload.file.name);
   formData.append('category', payload.category);
 
-  const response = await fetch(
+  const response = await fetchWithSession(
     `${env.API.MEDICAL_RECORDS_URL}/patients/${payload.patientUuid}/documents`,
-    {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: formData,
-    },
+    { method: 'POST', body: formData },
   );
 
   if (!response.ok) {

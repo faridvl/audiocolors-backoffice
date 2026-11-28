@@ -65,6 +65,7 @@ export const LoginContainer: React.FC = () => {
               name="email"
               label={t(TEXT.AUTH.LOGIN.FORM.EMAIL_LABEL)}
               type="email"
+              autoFocus
               placeholder={t(TEXT.AUTH.LOGIN.FORM.EMAIL_PLACEHOLDER)}
               required
             />

@@ -1,5 +1,7 @@
 import Cookies from 'js-cookie';
 import { GetServerSidePropsContext, NextPageContext } from 'next';
+import { saveClockOffset } from '@/shared/auth/session-clock';
+import { computeClockOffset } from '@/shared/auth/token-expiry';
 
 const TOKEN_KEY = 'SESSION_ACCESS_TOKEN';
 const USER_NAME_KEY = 'SESSION_USER_NAME';
@@ -17,6 +19,7 @@ export class CookiesManager {
   static setSession(token: string, userName: string): void {
     Cookies.set(TOKEN_KEY, token, this.config);
     Cookies.set(USER_NAME_KEY, userName, this.config);
+    saveClockOffset(computeClockOffset(token, Date.now()));
   }
 
   static getAccessToken(context?: GetServerSidePropsContext | NextPageContext): string | undefined {

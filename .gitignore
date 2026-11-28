@@ -34,3 +34,5 @@ next-env.d.ts
 .claude/skills/novedades/
 docs/novedades/
 .claude/launch.json
+# Capturas de trabajo, no se suben
+/evidencias/
